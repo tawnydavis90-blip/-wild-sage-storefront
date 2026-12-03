@@ -3,21 +3,51 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 
-for (const file of ['public/app.js','public/collection-storefront.js']) {
-  test(`${file}: only records an addition after cart persistence succeeds`,()=>{
-    const line=readFileSync(file,'utf8').split('\n').find(x=>x.startsWith('function addToCart(')||x.includes('window.addToCart='));
-    const events=[],state={cart:[]}; let fail=false;
-    const context={state,window:{dispatchEvent:e=>events.push(e)},CustomEvent:class {constructor(type,options){this.type=type;this.detail=options.detail;}},productImage:()=>'',saveCart:()=>{if(fail)throw Error('Storage full');}};
-    vm.createContext(context);vm.runInContext(line,context);
-    const add=context.addToCart||context.window.addToCart;
-    add({id:'shirt'},null); assert.equal(events.length,0);
-    add({id:'shirt',title:'Shirt'},{id:1,price:25,title:'M'},1);
-    assert.equal(events.length,1); assert.equal(events[0].detail.productId,'shirt');
-    assert.equal(state.cart[0].quantity,1);
-    fail=true;assert.throws(()=>add({id:'shirt'},{id:1},1),/Storage full/);
-    assert.equal(events.length,1);
+test('the shared storefront bag records additions only after saving them', () => {
+  const events = [];
+  let persisted = null;
+  let fail = false;
+  class Node {
+    append() {}
+    replaceChildren() {}
+    setAttribute() {}
+    addEventListener() {}
+  }
+  const window = {
+    addEventListener() {},
+    dispatchEvent: event => events.push(event),
+    wildSageCartThumbnail: { forProduct: () => '' }
+  };
+  vm.runInNewContext(readFileSync('public/cart-repair.js', 'utf8'), {
+    window,
+    document: {
+      querySelector: () => new Node(),
+      createElement: () => new Node(),
+      addEventListener() {}
+    },
+    localStorage: {
+      getItem: () => persisted,
+      setItem: (_, value) => {
+        if (fail) throw Error('Storage full');
+        persisted = value;
+      }
+    },
+    CustomEvent: class {
+      constructor(type, { detail }) { this.type = type; this.detail = detail; }
+    }
   });
-}
+  const shirt = { id: 'shirt', title: 'Shirt' };
+  const variant = { id: 1, title: 'M', price: 25 };
+  assert.equal(events.length, 0);
+  window.addToCart(shirt, variant);
+  assert.equal(events.length, 1);
+  assert.equal(events[0].detail.productId, 'shirt');
+  assert.equal(JSON.parse(persisted)[0].quantity, 1);
+  fail = true;
+  assert.throws(() => window.addToCart(shirt, variant), /Storage full/);
+  assert.equal(events.length, 1);
+  assert.equal(JSON.parse(persisted)[0].quantity, 1);
+});
 test('analytics ignores quick-add and checkout clicks until confirmed events arrive',()=>{
   const winEvents={},docEvents={},sent=[];
   const storage={getItem:()=>null,setItem:()=>{}};

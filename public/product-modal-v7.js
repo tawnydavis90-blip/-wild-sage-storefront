@@ -1,29 +1,237 @@
-(()=>{
-  const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
-  const sizeRe=/^(?:XXS|XS|S|M|L|XL|XXL|XXXL|[2-6]XL|[0-9]{1,2}(?:\.[0-9])?|ONE SIZE)$/i;
-  const sizeRank={XXS:0,XS:1,S:2,M:3,L:4,XL:5,XXL:6,'2XL':6,XXXL:7,'3XL':7,'4XL':8,'5XL':9,'6XL':10,'ONE SIZE':100};
-  const sizeSort=(a,b)=>{const A=String(a||'').trim().toUpperCase(),B=String(b||'').trim().toUpperCase();const na=parseFloat(A),nb=parseFloat(B);if(Number.isFinite(na)&&Number.isFinite(nb))return na-nb;if(A in sizeRank||B in sizeRank)return (sizeRank[A]??90)-(sizeRank[B]??90);return A.localeCompare(B,undefined,{numeric:true,sensitivity:'base'});};
-  const swatches={black:'#111111','solid black':'#111111','vintage black':'#2b2927','dark heather':'#4b4c4f','dark grey':'#555654',charcoal:'#41413f',grey:'#777975',gray:'#777975','heather grey':'#a1a3a1','sport grey':'#b4b4b1','ash':'#c8c7c2',white:'#f7f5ef',natural:'#ddd0b7',cream:'#eadfc8',ivory:'#eee5d3',bone:'#d2c6b2',sand:'#bca98c',tan:'#a98565',brown:'#6e4a35',chocolate:'#55382c','dark chocolate':'#473126',sage:'#89927a','light sage':'#aab39d',olive:'#646a4c','military green':'#596246','forest green':'#304b39','kelly green':'#2f7d4f',green:'#5d7455',navy:'#25344b','dark navy':'#1f2b3d','heather navy':'#3d4b60',blue:'#526d83','royal blue':'#315f9b','light blue':'#91aabd','baby blue':'#a8c7d8','teal':'#3f7473','aqua':'#73aeb1',red:'#9a3e3a','cardinal':'#7a2635','cardinal red':'#7a2635',maroon:'#653a40',burgundy:'#643640',rust:'#a55e43',orange:'#bf7044','burnt orange':'#a95c38',pink:'#c98e91','light pink':'#ddb0b2','hot pink':'#d95b8b',mauve:'#a8747e','dusty rose':'#b47d7b',purple:'#70566f',lavender:'#a496b2','berry':'#8b4d67',yellow:'#c6a85b','mustard':'#b68a37',gold:'#b18a4b','antique gold':'#c59a4b','desert pink':'#c98f91','smoked paprika':'#a45f4e','stonewash denim':'#72879a'};
+(() => {
+  const dialog = document.querySelector('#productDialog');
+  const dialogContent = document.querySelector('#productDialogContent');
+  const { available, price, productUrl } = window.wildSageShopping;
+  const sizes = ['XS', 'S', 'M', 'L', 'XL', '2XL'];
+  const sizePattern = /^(?:XXS|XS|S|M|L|XL|XXL|XXXL|[2-6]XL|[0-9]{1,2}(?:\.[0-9])?|ONE SIZE)$/i;
+  const apparel = {
+    18: {
+      fit: 'A slim racerback with a scoop neck and a curved hem. Lightweight 60% combed ring-spun cotton and 40% polyester.',
+      width: [14, 15, 16, 17, 18, 19],
+      length: [27, 27.5, 28, 28.5, 29, 29.5]
+    },
+    7253: {
+      fit: 'A lightweight festival tank with a scoop neck and a curved hem. 65% polyester and 35% combed ring-spun cotton.',
+      width: [16.625, 17.625, 18.625, 19.625, 21.125, 22.625],
+      length: [25.25, 25.75, 26.25, 26.75, 27.25, 27.75]
+    },
+    7254: {
+      fit: 'A relaxed crop tank with a soft drape and bound neckline. 65% polyester and 35% combed ring-spun cotton.',
+      width: [15, 16, 17, 18, 19.5, 21],
+      length: [18.75, 19.375, 20, 20.625, 21.25, 21.875]
+    }
+  };
+  const swatches={mint:'#aecbb3',black:'#111111','solid black':'#111111','vintage black':'#2b2927','dark heather':'#4b4c4f','dark grey':'#555654',charcoal:'#41413f',grey:'#777975',gray:'#777975','heather grey':'#a1a3a1','sport grey':'#b4b4b1','ash':'#c8c7c2',white:'#f7f5ef',natural:'#ddd0b7',cream:'#eadfc8',ivory:'#eee5d3',bone:'#d2c6b2',sand:'#bca98c',tan:'#a98565',brown:'#6e4a35',chocolate:'#55382c','dark chocolate':'#473126',sage:'#89927a','light sage':'#aab39d',olive:'#646a4c','military green':'#596246','forest green':'#304b39','kelly green':'#2f7d4f',green:'#5d7455',navy:'#25344b','dark navy':'#1f2b3d','heather navy':'#3d4b60',blue:'#526d83','royal blue':'#315f9b','light blue':'#91aabd','baby blue':'#a8c7d8','teal':'#3f7473','aqua':'#73aeb1',red:'#9a3e3a','cardinal':'#7a2635','cardinal red':'#7a2635',maroon:'#653a40',burgundy:'#643640',rust:'#a55e43',orange:'#bf7044','burnt orange':'#a95c38',pink:'#c98e91','light pink':'#ddb0b2','hot pink':'#d95b8b',mauve:'#a8747e','dusty rose':'#b47d7b',purple:'#70566f',lavender:'#a496b2','berry':'#8b4d67',yellow:'#c6a85b','mustard':'#b68a37',gold:'#b18a4b','antique gold':'#c59a4b','desert pink':'#c98f91','smoked paprika':'#a45f4e','stonewash denim':'#72879a'};
   const money=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(Number(n||0));
-  const swatch=name=>{const n=String(name||'').toLowerCase().trim();if(swatches[n])return swatches[n];const key=Object.keys(swatches).sort((a,b)=>b.length-a.length).find(k=>n.includes(k));return key?swatches[key]:'#9a8a76'};
-  function parts(v){const a=String(v?.title||'').split(/\s*\/\s*|\s+-\s+/).map(x=>x.trim()).filter(Boolean);if(!a.length)return{color:'Standard',size:'One Size'};if(a.length===1)return sizeRe.test(a[0])?{color:'Standard',size:a[0]}:{color:a[0],size:'One Size'};if(sizeRe.test(a[0]))return{color:a.slice(1).join(' / '),size:a[0]};if(sizeRe.test(a[a.length-1]))return{color:a.slice(0,-1).join(' / '),size:a[a.length-1]};return{color:a[0],size:a.slice(1).join(' / ')}};
-  const available=p=>(p?.variants||[]).filter(v=>v.available!==false&&v.is_available!==false&&v.is_enabled!==false).map(v=>({...v,...parts(v)}));
-  function imagesForColor(p,vars,color){const ids=new Set(vars.filter(v=>v.color===color).map(v=>String(v.id)));return (p?.images||[]).filter(i=>{const vi=(i.variantIds||[]).map(String);return !vi.length||vi.some(id=>ids.has(id));});}
-  function customFor(p,color,view){const map=p?.customMockups||{};const row=map.colors?.[color]||map.colors?.[String(color||'').trim()]||{};return row?.[view]||map.main?.[view]||'';}
-  function viewImage(p,vars,color,view){const want=String(view||'front').toLowerCase(),custom=customFor(p,color,want);if(custom)return custom;const imgs=imagesForColor(p,vars,color),exact=imgs.find(i=>String(i.position||'').toLowerCase().includes(want));if(exact?.src)return exact.src;if(want==='front')return imgs[0]?.src||p?.images?.find(i=>String(i.position||'').toLowerCase().includes('front'))?.src||p?.images?.[0]?.src||'';return ''}
-  function openProductSimple(p){const item=window.__wildSageMerchandising?.get?.(String(p?.id));if(item&&window.__wildSageDecorateProduct)p=window.__wildSageDecorateProduct(p,item);const dialog=$('#productDialog'),content=$('#productDialogContent');if(!dialog||!content||!p)return;const vars=available(p),colors=[...new Set(vars.map(v=>v.color))];let color=colors[0]||'Standard',size='',qty=1,view='front';content.innerHTML='';const grid=document.createElement('div');grid.className='product-dialog-grid';const gallery=document.createElement('div');gallery.className='product-gallery simple-gallery';const frame=document.createElement('div');frame.className='main-image-frame';const main=document.createElement('img');main.id='dialogMainImage';main.alt=p.title||'Product';frame.appendChild(main);gallery.appendChild(frame);const toggle=document.createElement('div');toggle.className='product-view-toggle';gallery.appendChild(toggle);grid.appendChild(gallery);const copy=document.createElement('div');copy.className='product-dialog-copy';const eyebrow=document.createElement('p');eyebrow.className='eyebrow';eyebrow.textContent=(p.tags||[]).slice(0,2).join(' ✦ ')||'WILD SAGE';const h=document.createElement('h2');h.textContent=p.title||'Product';const price=document.createElement('p');price.className='price';price.textContent=`From ${money(p.minPrice)}`;const desc=document.createElement('div');desc.className='product-description';desc.innerHTML=p.description||'';copy.append(eyebrow,h,price,desc);
-    const refreshView=()=>{if(view==='back'&&!viewImage(p,vars,color,'back'))view='front';main.src=viewImage(p,vars,color,view)||viewImage(p,vars,color,'front');toggle.innerHTML='';const front=document.createElement('button');front.type='button';front.className='view-choice'+(view==='front'?' active':'');front.textContent='Front';front.onclick=()=>{view='front';refreshView()};toggle.appendChild(front);if(viewImage(p,vars,color,'back')){const back=document.createElement('button');back.type='button';back.className='view-choice'+(view==='back'?' active':'');back.textContent='Back';back.onclick=()=>{view='back';refreshView()};toggle.appendChild(back)}toggle.hidden=toggle.children.length<2;};
-    if(vars.length){const picker=document.createElement('div');picker.className='variant-picker';picker.innerHTML='<div class="picker-label"><span>Color</span><strong id="chosenColor"></strong></div><div id="colorChoices" class="color-choices"></div><div class="picker-label"><span>Size</span><strong id="chosenSize">Select</strong></div><div id="sizeChoices" class="size-choices"></div>';copy.appendChild(picker);const sticky=document.createElement('div');sticky.className='sticky-add';sticky.innerHTML='<div class="quantity-control"><button id="qtyMinus" type="button">−</button><span id="qtyValue">1</span><button id="qtyPlus" type="button">+</button></div><button id="dialogAdd" type="button" disabled>Add to bag</button>';copy.appendChild(sticky);const note=document.createElement('p');note.className='availability-note';note.textContent='Choose a color, then select an available size.';copy.appendChild(note);grid.appendChild(copy);content.appendChild(grid);const cc=$('#colorChoices',copy),sc=$('#sizeChoices',copy),chosenColor=$('#chosenColor',copy),chosenSize=$('#chosenSize',copy),add=$('#dialogAdd',copy);const selected=()=>vars.find(v=>v.color===color&&v.size===size);const renderSizes=()=>{const sizes=[...new Set(vars.filter(v=>v.color===color).map(v=>v.size))].sort(sizeSort);if(!sizes.includes(size))size='';sc.innerHTML='';sizes.forEach(s=>{const b=document.createElement('button');b.type='button';b.className='size-choice'+(s===size?' active':'');b.textContent=s;b.onclick=()=>{size=s;renderSizes()};sc.appendChild(b)});chosenSize.textContent=size||'Select';const v=selected();add.disabled=!v;if(v)price.textContent=money(v.price)};const renderColors=()=>{cc.innerHTML='';colors.forEach(c=>{const b=document.createElement('button');b.type='button';b.className='color-choice'+(c===color?' active':'');b.title=c;b.setAttribute('aria-label',c);const dot=document.createElement('span');dot.style.background=swatch(c);b.appendChild(dot);b.onclick=()=>{color=c;size='';view='front';renderColors();refreshView();renderSizes()};cc.appendChild(b)});chosenColor.textContent=color};renderColors();refreshView();renderSizes();$('#qtyMinus',copy).onclick=()=>{$('#qtyValue',copy).textContent=qty=Math.max(1,qty-1)};$('#qtyPlus',copy).onclick=()=>{$('#qtyValue',copy).textContent=qty=Math.min(10,qty+1)};add.onclick=()=>{const v=selected();if(!v)return;if(typeof window.addToCart==='function')window.addToCart(p,v,qty);dialog.close();if(typeof window.openBag==='function')window.openBag()};}else{const sold=document.createElement('p');sold.className='sold-out';sold.textContent='This piece is currently unavailable.';copy.appendChild(sold);grid.appendChild(copy);content.appendChild(grid);refreshView()}const close=document.getElementById('closeProduct');if(close){close.type='button';close.setAttribute('aria-label','Close product');close.textContent='× Close';close.onclick=()=>dialog.close();}if(!dialog.open)dialog.showModal();}
-  window.openProduct=openProductSimple;window.__wildSageOpenProduct=openProductSimple;
-  const dialog=$('#productDialog');if(dialog&&!dialog.dataset.backdropCloseReady){dialog.dataset.backdropCloseReady='true';dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close();});}
-  const style=document.createElement('style');style.textContent=`#productDialog{width:min(1080px,94vw)!important;max-height:90vh!important;border-radius:16px!important;background:#0d100c!important;border:1px solid rgba(238,231,220,.18)!important;box-shadow:0 28px 90px rgba(0,0,0,.6)!important}#productDialog::backdrop{background:rgba(5,7,5,.75)!important;backdrop-filter:blur(3px)!important}#productDialogContent{padding:20px!important}#productDialog .product-dialog-grid{display:grid!important;grid-template-columns:minmax(0,1.05fr) minmax(330px,.95fr)!important;gap:28px!important;align-items:start!important}#productDialog .product-thumbs{display:none!important}#productDialog .simple-gallery{display:block!important}#productDialog .main-image-frame{width:100%!important;min-height:380px!important;display:grid!important;place-items:center!important;background:#efe9df!important;border-radius:12px!important;overflow:hidden!important}#productDialog #dialogMainImage{display:block!important;width:100%!important;height:auto!important;max-height:64vh!important;object-fit:contain!important;background:#efe9df!important}#productDialog .product-view-toggle{display:flex!important;gap:8px!important;justify-content:center!important;margin-top:12px!important}#productDialog .view-choice{padding:8px 16px!important;border:1px solid rgba(238,231,220,.35)!important;background:transparent!important;color:#eee7dc!important;border-radius:999px!important;text-transform:uppercase!important;letter-spacing:.08em!important;font-size:.7rem!important}#productDialog .view-choice.active{background:#eee7dc!important;color:#111!important}#productDialog .product-dialog-copy{padding:6px 4px 20px!important}#productDialog .product-dialog-copy h2{font-family:"Cormorant Garamond",Georgia,serif!important;font-size:clamp(2.1rem,4vw,3.4rem)!important;line-height:.98!important;margin:.15em 0 .25em!important}#productDialog .product-description{line-height:1.55!important;color:#c8bfb4!important;max-height:220px!important;overflow:auto!important;margin-bottom:18px!important}#productDialog .picker-label{display:flex!important;justify-content:space-between!important;gap:12px!important;margin:15px 0 8px!important;text-transform:uppercase!important;letter-spacing:.08em!important;font-size:.7rem!important;color:#aaa397!important}#productDialog .picker-label strong{color:#eee7dc!important;text-transform:none!important}#productDialog .color-choices,#productDialog .size-choices{display:flex!important;flex-wrap:wrap!important;gap:9px!important}#productDialog .color-choice{display:inline-grid!important;place-items:center!important;width:44px!important;min-width:44px!important;max-width:44px!important;height:44px!important;min-height:44px!important;max-height:44px!important;border-radius:50%!important;padding:5px!important}#productDialog .color-choice span{display:block!important;width:32px!important;height:32px!important;border-radius:50%!important}#productDialog .size-choice{width:auto!important;min-width:50px!important;height:42px!important;border-radius:999px!important;padding:0 14px!important}#productDialog .sticky-add{display:grid!important;grid-template-columns:140px 1fr!important;gap:12px!important;margin-top:22px!important;background:transparent!important}#productDialog .quantity-control{display:grid!important;grid-template-columns:40px 1fr 40px!important;align-items:center!important;border:1px solid rgba(238,231,220,.22)!important;border-radius:999px!important;overflow:hidden!important}#productDialog .quantity-control button{height:44px!important;border:0!important;background:transparent!important;color:#eee7dc!important}#productDialog .quantity-control span{text-align:center!important}#productDialog #dialogAdd{height:46px!important;border-radius:999px!important}#productDialog .availability-note{color:#aaa397!important;font-size:.78rem!important;margin-top:10px!important}@media(max-width:760px){#productDialogContent{padding:14px!important}#productDialog .product-dialog-grid{grid-template-columns:1fr!important;gap:18px!important}#productDialog .main-image-frame{min-height:260px!important}#productDialog .sticky-add{grid-template-columns:1fr!important}}@media(max-width:760px){
-#productDialog[open]{display:flex!important;flex-direction:column!important;width:calc(100vw - 16px)!important;height:calc(100svh - 24px)!important;max-height:calc(100svh - 24px)!important;margin:auto!important;padding:0!important;overflow:hidden!important}
-#productDialog #closeProduct{position:static!important;align-self:flex-end!important;flex:0 0 auto!important;z-index:10!important;min-height:48px!important;min-width:96px!important;padding:8px 16px!important;margin:0!important;color:#eee7dc!important;background:#0d100c!important;font-size:1rem!important;touch-action:manipulation!important}
-#productDialogContent{flex:1 1 auto!important;min-height:0!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch;overscroll-behavior:contain!important;padding-bottom:max(20px,env(safe-area-inset-bottom))!important}
-#productDialog .product-dialog-copy{padding-bottom:20px!important}
-#productDialog .product-dialog-copy>.sticky-add{order:5!important;position:static!important;inset:auto!important;grid-template-columns:110px minmax(0,1fr)!important;width:100%!important;box-sizing:border-box!important;padding:12px 0!important;background:#0d100c!important}
-#productDialog .product-dialog-copy>.availability-note{order:6!important}
-#productDialog .product-dialog-copy>.product-description{order:7!important}
-#productDialog #dialogAdd{min-width:0!important;padding:10px!important;font-size:.7rem!important;height:auto!important;min-height:48px!important;white-space:normal!important}
-}`;document.head.appendChild(style);
+  const swatch=name=>{const n=String(name||'').toLowerCase().trim();if(swatches[n])return swatches[n];const aliases={'solid royal':'royal blue','solid midnight navy':'dark navy','solid mint':'mint','solid tahiti blue':'teal','solid warm gray':'grey','solid indigo':'navy'};if(aliases[n]&&swatches[aliases[n]])return swatches[aliases[n]];const key=Object.keys(swatches).sort((a,b)=>b.length-a.length).find(k=>n.includes(k));return key?swatches[key]:'#9a8a76'};
+
+  function element(tag, text, className) {
+    const node = document.createElement(tag);
+    if (text) node.textContent = text;
+    if (className) node.className = className;
+    if (tag === 'button') node.type = 'button';
+    return node;
+  }
+
+  function parts(variant) {
+    const [first = '', ...rest] = String(variant.title || '').split(/\s*\/\s*|\s+-\s+/).filter(Boolean);
+    if (sizePattern.test(first)) return { ...variant, color: rest.join(' / '), size: first };
+    if (sizePattern.test(rest.at(-1) || '')) return { ...variant, color: [first, ...rest.slice(0, -1)].join(' / '), size: rest.at(-1) };
+    return { ...variant, color: [first, ...rest].filter(Boolean).join(' / '), size: 'One size' };
+  }
+
+  function imageViews(product, variants, color) {
+    const map = product.customMockups || {};
+    const colorImages = Object.entries(map.colors || {}).find(([key]) => key.toLowerCase() === color.toLowerCase())?.[1] || {};
+    const ids = new Set(variants.filter(variant => variant.color === color).map(variant => String(variant.id)));
+    const images = (product.images || []).filter(image => {
+      const refs = image.variantIds || [];
+      return image.src && (!refs.length || refs.some(id => ids.has(String(id))));
+    });
+    const labels = { front: 'Front', back: 'Back', open: 'Interior', side: 'Side', bottom: 'Bottom' };
+    const views = new Map();
+    for (const [key, label] of Object.entries(labels)) {
+      const sourced = images.find(image => {
+        const camera = new URL(image.src, location.origin).searchParams.get('camera_label');
+        return new RegExp(`^(?:custom-)?${key}(?:[-_]|$)`, 'i').test(camera || image.position || '');
+      })?.src;
+      const src = colorImages[key] || map.main?.[key] || sourced;
+      if (src) views.set(label, src);
+    }
+    if (!views.has('Front') && (images[0]?.src || product.images?.[0]?.src)) {
+      views.set('Front', images[0]?.src || product.images[0].src);
+    }
+    return views;
+  }
+
+  function sizeGuide(spec, variants) {
+    const guide = element('details', null, 'size-guide');
+    guide.append(element('summary', 'Size guide'));
+    const caption = element('p', 'Garment measurements in inches. Lay a top that fits you flat and compare its chest width and length.');
+    const table = element('table');
+    const header = table.createTHead().insertRow();
+    for (const label of ['Size', 'Chest width', 'Body length']) {
+      const cell = element('th', label);
+      cell.scope = 'col';
+      header.append(cell);
+    }
+    const offered = new Set(variants.map(variant => variant.size.toUpperCase().replace(/^XXL$/, '2XL')));
+    const body = table.createTBody();
+    sizes.forEach((size, index) => {
+      if (!offered.has(size)) return;
+      const row = body.insertRow();
+      const name = element('th', size);
+      name.scope = 'row';
+      row.append(name);
+      row.insertCell().textContent = spec.width[index];
+      row.insertCell().textContent = spec.length[index];
+    });
+    guide.append(caption, table);
+    return guide;
+  }
+
+  function openProduct(product, page) {
+    const content = page || dialogContent;
+    if (!content) return;
+    const variants = available(product).map(parts);
+    const isWeekender = Number(product.blueprintId) === 326;
+    const spec = apparel[product.blueprintId];
+    let color = variants[0]?.color || '';
+    let selection = null, amount = 1;
+    const layout = element('div', null, 'shopping-product');
+    const gallery = element('div', null, 'shopping-gallery');
+    const image = element('img');
+    const views = element('div', null, 'shopping-views');
+    gallery.append(image, views);
+    const copy = element('div', null, 'shopping-product-copy');
+    const heading = element(page ? 'h1' : 'h2', product.title);
+    heading.id = page ? 'productTitle' : 'dialogProductTitle';
+    const displayPrice = element('p', price(product), 'shopping-price');
+    copy.append(heading, displayPrice);
+    if (product.id === '6ab6c393f1a2575c750afee1') {
+      copy.append(element('p', 'A moonlit botanical print on an easy-to-layer racerback.', 'shopping-fit'));
+    }
+    if (spec) copy.append(element('p', spec.fit, 'shopping-fit'));
+    if (isWeekender) copy.append(element('p', '24″ × 13″ weekender with rope handles, a flat bottom, and a cream lining.', 'shopping-fit'));
+    layout.append(gallery, copy);
+
+    const updateImage = (active = 'Front') => {
+      const choices = imageViews(product, variants, color);
+      if (!choices.size) {
+        gallery.hidden = true;
+        return;
+      }
+      gallery.hidden = false;
+      const current = choices.has(active) ? active : choices.keys().next().value;
+      image.src = choices.get(current);
+      image.alt = `${product.title} — ${current.toLowerCase()} view`;
+      views.replaceChildren();
+      views.hidden = choices.size < 2;
+      for (const name of choices.keys()) {
+        const button = element('button', name);
+        button.setAttribute('aria-pressed', String(current === name));
+        button.onclick = () => updateImage(name);
+        views.append(button);
+      }
+    };
+    updateImage();
+    if (variants.length) {
+      const colors = [...new Set(variants.map(variant => variant.color))];
+      const colorGroup = element('div', null, 'shopping-options shopping-colors');
+      const colorLabel = element('p');
+      const sizeGroup = element('div', null, 'shopping-options');
+      const sizeLabel = element('p');
+      colorGroup.setAttribute('role', 'group');
+      colorGroup.setAttribute('aria-label', 'Choose color');
+      sizeGroup.setAttribute('role', 'group');
+      sizeGroup.setAttribute('aria-label', 'Choose size');
+      if (!isWeekender && colors.some(Boolean)) copy.append(colorLabel, colorGroup);
+      if (!isWeekender) copy.append(sizeLabel, sizeGroup);
+      if (spec) copy.append(sizeGuide(spec, variants));
+      const actions = element('div', null, 'shopping-add');
+      const qty = element('div', null, 'bag-quantity');
+      const minus = element('button', '−');
+      const plus = element('button', '+');
+      const value = element('span', '1');
+      minus.setAttribute('aria-label', 'Decrease quantity');
+      plus.setAttribute('aria-label', 'Increase quantity');
+      value.setAttribute('aria-live', 'polite');
+      qty.append(minus, value, plus);
+      const add = element('button', 'Add to bag', 'shopping-primary');
+      actions.append(qty, add);
+      copy.append(actions);
+
+      function renderOptions() {
+        const matches = variants.filter(variant => !color || variant.color === color);
+        const ordered = [...new Set(matches.map(variant => variant.size))].sort((a, b) =>
+          (sizes.indexOf(a) < 0 ? 99 : sizes.indexOf(a)) - (sizes.indexOf(b) < 0 ? 99 : sizes.indexOf(b)) || a.localeCompare(b, undefined, { numeric: true })
+        );
+        if (matches.length === 1 && (isWeekender || ordered[0] === 'One size')) selection = matches[0];
+        colorLabel.textContent = `Color · ${color}`;
+        sizeLabel.textContent = selection ? `Size · ${selection.size}` : 'Select a size';
+        colorGroup.replaceChildren();
+        sizeGroup.replaceChildren();
+        for (const name of colors) {
+          const button = element('button');
+          button.setAttribute('aria-label', name);
+          button.setAttribute('aria-pressed', String(name === color));
+          const dot = element('span');
+          dot.style.backgroundColor = swatch(name);
+          button.append(dot);
+          button.onclick = () => { color = name; selection = null; updateImage(); renderOptions(); colorGroup.querySelector('[aria-pressed="true"]')?.focus(); };
+          colorGroup.append(button);
+        }
+        for (const size of ordered) {
+          const button = element('button', size);
+          button.setAttribute('aria-pressed', String(selection?.size === size));
+          button.onclick = () => { selection = matches.find(variant => variant.size === size); renderOptions(); sizeGroup.querySelector('[aria-pressed="true"]')?.focus(); };
+          sizeGroup.append(button);
+        }
+        displayPrice.textContent = selection ? money(selection.price) : price(product);
+        add.disabled = !selection;
+      }
+
+      function setQuantity(next) {
+        amount = Math.max(1, Math.min(10, next));
+        value.textContent = amount;
+        minus.disabled = amount === 1;
+        plus.disabled = amount === 10;
+      }
+      minus.onclick = () => setQuantity(amount - 1);
+      plus.onclick = () => setQuantity(amount + 1);
+      add.onclick = () => {
+        if (!selection) return;
+        window.addToCart(product, selection, amount);
+        if (!page) dialog.close();
+        window.openBag();
+      };
+      setQuantity(1);
+      renderOptions();
+    }
+    const policy = element('p', null, 'shopping-policy');
+    policy.innerHTML = 'Made to order. <a href="/shipping.html">Shipping details</a> · <a href="/returns.html">Returns &amp; replacements</a>';
+    copy.append(policy);
+    if (product.description && (product.storefrontDescription || !spec)) {
+      const more = element('details', null, 'shopping-description');
+      const description = element('div');
+      const parsed = new DOMParser().parseFromString(product.description.replace(/<br\s*\/?\s*>/gi, '\n').replace(/<\/p>/gi, '</p>\n'), 'text/html');
+      description.textContent = parsed.body.textContent.trim();
+      more.append(element('summary', 'Product details'), description);
+      copy.append(more);
+    }
+    if (!page) {
+      const link = element('a', 'Open product page →', 'shopping-product-link');
+      link.href = productUrl(product);
+      copy.append(link);
+    }
+    content.replaceChildren(layout);
+    if (!page && !dialog.open) dialog.showModal();
+  }
+  window.__wildSageOpenProduct = openProduct;
+  if (dialog) {
+    dialog.setAttribute('aria-labelledby', 'dialogProductTitle');
+    const close = document.querySelector('#closeProduct');
+    close.onclick = () => dialog.close();
+    dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+  }
 })();

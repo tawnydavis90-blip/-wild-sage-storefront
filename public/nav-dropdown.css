@@ -2,3 +2,5 @@
 .shop-dropdown [data-shop-filter]:not([data-shop-filter="all"]),.category-strip .category[data-filter]{display:none!important}
 .shop-dropdown [data-shop-filter].collection-is-visible{display:block!important}
 .category-strip .category[data-filter].collection-is-visible{display:flex!important}
+
+.category[data-collection-enabled="false"]{display:none!important}

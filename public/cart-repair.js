@@ -1,62 +1,167 @@
-(()=>{
-  const CART_KEY='wildSageCart';
-  const money=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(Number(n||0));
-  const readCart=()=>{try{return JSON.parse(localStorage.getItem(CART_KEY)||'[]')}catch{return[]}};
-  const writeCart=cart=>localStorage.setItem(CART_KEY,JSON.stringify(cart));
-  let catalog=[];
-  const findProduct=id=>catalog.find(p=>String(p.id)===String(id));
-  const findVariant=(p,id)=>(p?.variants||[]).find(v=>String(v.id)===String(id));
-  const imageFor=(p,id)=>window.wildSageCartThumbnail.forProduct(p,id);
-
-  function hydrate(){
-    const cart=readCart();
-    if(!cart.length)return cart;
-    let changed=false;
-    cart.forEach((item,i)=>{
-      const p=findProduct(item.productId),v=findVariant(p,item.variantId);
-      if(!p)return;
-      const next={...item};
-      if(!next.key&&next.productId&&next.variantId){next.key=`${next.productId}:${next.variantId}`;changed=true}
-      const title=p.storefrontName||p.title||next.title||'Wild Sage item';
-      if(next.title!==title){next.title=title;changed=true}
-      if(v?.title&&next.variantTitle!==v.title){next.variantTitle=v.title;changed=true}
-      const price=Number(v?.price??p?.minPrice??next.price??0);
-      if(Number(next.price||0)!==price){next.price=price;changed=true}
-      const image=(p.customMockups&&imageFor(p,next.variantId))||next.image||imageFor(p,next.variantId);
-      if(image&&next.image!==image){next.image=image;changed=true}
-      cart[i]=next;
-    });
-    if(changed)writeCart(cart);
-    return cart;
+(() => {
+  const key = 'wildSageCart';
+  const maxQuantity = 10; // Matches the checkout limit per variant.
+  const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+  const host = document.querySelector('#bagItems');
+  const drawer = document.querySelector('#bagDrawer');
+  if (!host || !drawer) return;
+  const backdrop = document.querySelector('#drawerBackdrop');
+  const closeButton = document.querySelector('#closeBag');
+  const bagButton = document.querySelector('#bagBtn');
+  const checkout = document.querySelector('#checkoutBtn');
+  const subtotal = document.querySelector('#bagSubtotal');
+  const count = document.querySelector('#bagCount');
+  let returnFocus;
+  const itemKey = item => `${item.productId}:${item.variantId}`;
+  const quantity = item => Math.max(1, Math.trunc(Number(item.quantity)) || 1);
+  const write = cart => localStorage.setItem(key, JSON.stringify(cart));
+  function read() {
+    try {
+      const cart = JSON.parse(localStorage.getItem(key) || '[]');
+      return Array.isArray(cart) ? cart.filter(item => item?.productId && item?.variantId) : [];
+    } catch {
+      return [];
+    }
   }
 
-  function render(){
-    const host=document.querySelector('#bagItems'),subtotal=document.querySelector('#bagSubtotal'),count=document.querySelector('#bagCount');
-    if(!host||!subtotal||!count)return;
-    const cart=hydrate();
-    count.textContent=cart.reduce((s,x)=>s+Math.max(1,Number(x.quantity||1)),0);
-    host.innerHTML='';
-    if(!cart.length){host.innerHTML='<p style="color:#aaa397">Your bag is waiting for a little chaos.</p>';subtotal.textContent='$0.00';return;}
-    cart.forEach(item=>{
-      const row=document.createElement('div');row.className='bag-item';
-      const qty=Math.max(1,Number(item.quantity||1)),price=Number(item.price||0);
-      row.innerHTML=`${item.image?`<img src="${String(item.image).replace(/"/g,'&quot;')}" alt="">`:'<div></div>'}<div class="bag-item-copy"><h4>${String(item.title||'Wild Sage item')}</h4><p>${String(item.variantTitle||'')}</p><p><strong>${money(price)}</strong> × ${qty}</p></div><button class="bag-remove" aria-label="Remove item">×</button>`;
-      row.querySelector('.bag-remove').onclick=()=>{const latest=readCart().filter(x=>String(x.key||`${x.productId}:${x.variantId}`)!==String(item.key||`${item.productId}:${item.variantId}`));writeCart(latest);render();};
-      host.appendChild(row);
-    });
-    subtotal.textContent=money(cart.reduce((s,x)=>s+Number(x.price||0)*Math.max(1,Number(x.quantity||1)),0));
+  function render() {
+    const cart = read();
+    count.textContent = cart.reduce((sum, item) => sum + quantity(item), 0);
+    subtotal.textContent = currency.format(cart.reduce((sum, item) => sum + Number(item.price || 0) * quantity(item), 0));
+    checkout.disabled = cart.length === 0;
+    host.replaceChildren();
+    if (!cart.length) {
+      const empty = document.createElement('p');
+      empty.textContent = 'Your bag is waiting for a little chaos.';
+      host.append(empty);
+      return;
+    }
+    for (const item of cart) {
+      const row = document.createElement('div');
+      row.className = 'bag-item';
+      const title = item.title || 'Wild Sage item';
+      const image = document.createElement('img');
+      image.alt = '';
+      if (item.image) image.src = item.image;
+      const copy = document.createElement('div');
+      copy.className = 'bag-item-copy';
+      const heading = document.createElement('h4');
+      heading.textContent = title;
+      const variant = document.createElement('p');
+      variant.textContent = item.variantTitle || '';
+      const price = document.createElement('p');
+      price.textContent = currency.format(Number(item.price || 0));
+      const controls = document.createElement('div');
+      controls.className = 'bag-quantity';
+      const value = document.createElement('span');
+      value.textContent = quantity(item);
+      value.setAttribute('aria-live', 'polite');
+      const less = makeButton('−', `Decrease quantity for ${title}`, -1);
+      const more = makeButton('+', `Increase quantity for ${title}`, 1);
+      const remove = makeButton('×', `Remove ${title}`, 0);
+      remove.className = 'bag-remove';
+      less.disabled = quantity(item) <= 1;
+      more.disabled = quantity(item) >= maxQuantity;
+      controls.append(less, value, more);
+      copy.append(heading, variant, price, controls);
+      row.append(item.image ? image : document.createElement('span'), copy, remove);
+      host.append(row);
+
+      function makeButton(text, label, delta) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = text;
+        button.setAttribute('aria-label', label);
+        button.onclick = () => {
+          const cart = read();
+          const index = cart.findIndex(entry => itemKey(entry) === itemKey(item));
+          if (index < 0) return render();
+          if (delta === 0) cart.splice(index, 1);
+          else cart[index].quantity = Math.max(1, quantity(cart[index]) + delta);
+          write(cart);
+          render();
+          const replacement = [...host.querySelectorAll('button')].find(control => control.getAttribute('aria-label') === label && !control.disabled);
+          (replacement || closeButton).focus();
+        };
+        return button;
+      }
+    }
   }
 
-  async function init(){
-    try{const r=await fetch('/api/products',{headers:{Accept:'application/json'},cache:'no-store'});const d=await r.json();catalog=Array.isArray(d.products)?d.products:[];
-      const merch=await fetch('/api/merchandising').then(r=>r.json()).catch(()=>({items:[]}));
-      const maps=new Map((merch.items||[]).map(item=>[String(item.productId),item.mockupMap||{main:{front:item.mockups?.[0]}}]));
-      catalog=catalog.map(p=>({...p,customMockups:maps.get(String(p.id))||p.customMockups}));}catch{}
+  function setCatalog(products) {
+    const catalog = new Map(products.map(product => [String(product.id), product]));
+    const cart = read();
+    let changed = false;
+    for (const item of cart) {
+      const product = catalog.get(String(item.productId));
+      const variant = product?.variants?.find(option => String(option.id) === String(item.variantId));
+      if (!variant) continue;
+      const updated = {
+        title: product.title,
+        variantTitle: variant.title,
+        price: variant.price,
+        image: window.wildSageCartThumbnail.front(product.customMockups, variant.title)
+          || item.image || window.wildSageCartThumbnail.forProduct(product, variant.id)
+      };
+      if (Object.keys(updated).some(field => updated[field] !== item[field])) {
+        Object.assign(item, updated);
+        changed = true;
+      }
+    }
+    if (changed) write(cart);
     render();
-    const bag=document.querySelector('#bagBtn');if(bag)bag.addEventListener('click',()=>setTimeout(render,0));
-    window.addEventListener('storage',e=>{if(e.key===CART_KEY)render()});
-    document.addEventListener('click',e=>{if(e.target.closest?.('#dialogAdd,.quick-add'))setTimeout(render,80)},true);
-    window.__wildSageRepairBag=render;
   }
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
+
+  window.addToCart = (product, variant, amount = 1) => {
+    if (!variant) return;
+    const cart = read();
+    const entry = { key: `${product.id}:${variant.id}`, productId: product.id,
+      variantId: variant.id, title: product.title, variantTitle: variant.title, price: variant.price,
+      image: window.wildSageCartThumbnail.forProduct(product, variant.id) };
+    const existing = cart.find(item => itemKey(item) === entry.key);
+    entry.quantity = Math.min(maxQuantity, (existing ? quantity(existing) : 0) + quantity({ quantity: amount }));
+    if (existing) Object.assign(existing, entry);
+    else cart.push(entry);
+    write(cart);
+    render();
+    window.dispatchEvent(new CustomEvent('wildsage:cart-added', { detail: { productId: String(product.id) } }));
+  };
+  window.openBag = () => {
+    returnFocus = document.activeElement;
+    render();
+    drawer.inert = false;
+    drawer.classList.add('open');
+    drawer.setAttribute('aria-hidden', 'false');
+    backdrop.hidden = false;
+    closeButton.focus();
+  };
+  window.closeBag = () => {
+    drawer.classList.remove('open');
+    drawer.setAttribute('aria-hidden', 'true');
+    drawer.inert = true;
+    backdrop.hidden = true;
+    if (returnFocus instanceof HTMLElement && returnFocus.getClientRects().length) returnFocus.focus();
+    else bagButton.focus();
+  };
+  window.wildSageBag = { setCatalog, render };
+  drawer.inert = true;
+  bagButton.addEventListener('click', window.openBag);
+  closeButton.addEventListener('click', window.closeBag);
+  backdrop.addEventListener('click', window.closeBag);
+  document.addEventListener('keydown', event => {
+    if (!drawer.classList.contains('open')) return;
+    if (event.key === 'Escape') window.closeBag();
+    if (event.key !== 'Tab') return;
+    const controls = [...drawer.querySelectorAll('button:not(:disabled), a[href]')];
+    const first = controls[0], last = controls.at(-1);
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last?.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first?.focus();
+    }
+  });
+  window.addEventListener('storage', event => { if (event.key === key || event.key === null) render(); });
+  render();
 })();
