@@ -271,11 +271,6 @@ FROM businesses WHERE slug='wild-sage-apparel'
 ON CONFLICT (slug) DO NOTHING;
 
 INSERT INTO sites (business_id, slug, name, platform)
-SELECT id, 'sole-rebel-polls', 'Sole Rebel Polls', 'custom'
-FROM businesses WHERE slug='sole-rebel'
-ON CONFLICT (slug) DO NOTHING;
-
-INSERT INTO sites (business_id, slug, name, platform)
 SELECT id, 'boyfriend-application', 'Boyfriend Application', 'custom'
 FROM businesses WHERE slug='sage-ember-holdings'
 ON CONFLICT (slug) DO NOTHING;
