@@ -14,11 +14,6 @@ SET domain='https://wild-sage-storefront.onrender.com/holding',
 WHERE slug='sage-ember-hq';
 
 UPDATE sites
-SET domain='https://sole-rebel-polls.tawnydavis90.chatgpt.site',
-    dashboard_url='https://sole-rebel-polls.tawnydavis90.chatgpt.site/dashboard'
-WHERE slug='sole-rebel-polls';
-
-UPDATE sites
 SET domain='https://sole-rebel-orders.tawnydavis90.chatgpt.site',
     dashboard_url='https://sole-rebel-orders.tawnydavis90.chatgpt.site/dashboard',
     name='Sole Rebel Orders',
