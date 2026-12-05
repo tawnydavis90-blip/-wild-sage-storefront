@@ -26,14 +26,6 @@ FROM businesses WHERE slug='wild-sage-apparel'
 ON CONFLICT (slug) DO UPDATE SET
   domain=EXCLUDED.domain, platform=EXCLUDED.platform, status=EXCLUDED.status;
 
--- Sole Rebel Polls is an external ChatGPT-hosted site. It is registered in HQ now;
--- its internal data remains on chatgpt.site until a database/export bridge is available.
-INSERT INTO sites (business_id, slug, name, domain, platform, status)
-SELECT id, 'sole-rebel-polls', 'Sole Rebel Polls', 'https://sole-rebel-polls.tawnydavis90.chatgpt.site', 'chatgpt-site-external', 'external'
-FROM businesses WHERE slug='sole-rebel'
-ON CONFLICT (slug) DO UPDATE SET
-  domain=EXCLUDED.domain, platform=EXCLUDED.platform, status=EXCLUDED.status;
-
 -- Sole Rebel selling site record. Exact live URL has not been confirmed.
 INSERT INTO sites (business_id, slug, name, domain, platform, status)
 SELECT id, 'sole-rebel-storefront', 'Sole Rebel Storefront', NULL, 'external-or-planned', 'needs_connection'
