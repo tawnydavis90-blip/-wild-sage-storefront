@@ -145,4 +145,4 @@ export function transactionalEmailStatus(env = process.env) {
   };
 }
 
-export { emailConfig };
+export { emailConfig, sendResendEmail };

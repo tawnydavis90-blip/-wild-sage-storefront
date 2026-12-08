@@ -1,6 +1,8 @@
+import {addDays} from '../tote-rental-model.js';
+import {sendToteConfirmation} from '../tote-confirmation.js';
 import test from 'node:test';import assert from 'node:assert/strict';import express from 'express';import crypto from 'crypto';import fs from 'node:fs/promises';import {PGlite} from '@electric-sql/pglite';import {registerToteRentalRoutes} from '../tote-rentals.js';
 test('online booking: stock holds, $35 credit, $8 damage bill, cancellation refunds and expired holds',async()=>{
-const pg=new PGlite();await pg.exec(`CREATE TABLE businesses(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),slug text UNIQUE,legal_name text,display_name text,business_type text,status text,updated_at timestamptz DEFAULT now());CREATE TABLE sites(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),business_id uuid,slug text UNIQUE,name text,domain text,dashboard_url text,platform text,status text);CREATE TABLE orders(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),business_id uuid,site_id uuid,external_order_id text,friendly_order_number text,status text,total numeric,fulfillment_provider text,fulfillment_status text,metadata jsonb,updated_at timestamptz DEFAULT now(),UNIQUE(business_id,external_order_id));`);for(const f of ['012_tote_rentals.sql','014_tote_payments.sql','015_tote_booking_deposits.sql','016_tote_cancellations.sql','017_tote_upfront_payment.sql','015_tote_booking_deposits.sql'])await pg.exec(await fs.readFile(new URL('../database/'+f,import.meta.url),'utf8'));
+const pg=new PGlite();await pg.exec(`CREATE TABLE businesses(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),slug text UNIQUE,legal_name text,display_name text,business_type text,status text,updated_at timestamptz DEFAULT now());CREATE TABLE sites(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),business_id uuid,slug text UNIQUE,name text,domain text,dashboard_url text,platform text,status text);CREATE TABLE orders(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),business_id uuid,site_id uuid,external_order_id text,friendly_order_number text,status text,total numeric,fulfillment_provider text,fulfillment_status text,metadata jsonb,updated_at timestamptz DEFAULT now(),UNIQUE(business_id,external_order_id));`);for(const f of ['012_tote_rentals.sql','014_tote_payments.sql','015_tote_booking_deposits.sql','016_tote_cancellations.sql','017_tote_upfront_payment.sql','018_wild_roots_operations.sql','015_tote_booking_deposits.sql'])await pg.exec(await fs.readFile(new URL('../database/'+f,import.meta.url),'utf8'));
 const sessions=new Map(),refunds=new Map(),refundAmounts=[];let n=0,refundCalls=0;const stripe={checkout:{sessions:{create:async params=>{const id='cs_test_'+(++n),s={id,url:'https://checkout.stripe.com/'+id,status:'open',payment_status:'unpaid',amount_total:params.line_items.reduce((v,x)=>v+x.price_data.unit_amount*x.quantity,0),currency:'usd',metadata:params.metadata,payment_intent:'pi_'+n};sessions.set(id,s);return s;},retrieve:async id=>sessions.get(id),expire:async id=>{sessions.get(id).status='expired';}}},refunds:{create:async p=>{refundCalls++;refundAmounts.push(p.amount);const r={id:'re_'+refundCalls,status:'succeeded',metadata:p.metadata};refunds.set(r.id,r);return r;},retrieve:async id=>refunds.get(id)}};
 const adapter={query:(s,a)=>pg.query(s,a),connect:async()=>({query:(s,a)=>pg.query(s,a),release(){}})};process.env.ADMIN_SESSION_SECRET='booking-test';process.env.STRIPE_WEBHOOK_SECRET='booking-webhook';const app=express();app.use(express.json());const event=registerToteRentalRoutes(app,{database:adapter,paymentClient:stripe});const server=app.listen(0),base=`http://127.0.0.1:${server.address().port}`,payload=`${Date.now()+60000}.nonce`,cookie='wild_sage_admin='+payload+'.'+crypto.createHmac('sha256','booking-test').update(payload).digest('hex');const req=async(u,m='GET',b,auth=false)=>{const r=await fetch(base+u,{method:m,headers:{'Content-Type':'application/json',...(auth?{Cookie:cookie}:{})},...(b?{body:JSON.stringify(b)}:{})});return {status:r.status,data:await r.json()};};
 try{const today=(await req('/api/totes/admin','GET',null,true)).data.today;await req('/api/totes/settings','PATCH',{brand:'Wild Roots QA',totalTotes:40,totalDollies:2,damagedTotes:0,damagedDollies:0,deliveryArea:'QA'},true);const body={name:'QA',email:'qa@example.test',phone:'8015550100',startDate:today,totes:20,dollies:1,weeks:1,delivery:true,deliveryAddress:'QA only',acceptTerms:true,paymentPlan:'full-upfront-v1'};
@@ -14,6 +16,74 @@ const fifth=await req('/api/totes/reserve','POST',body);assert.equal(fifth.statu
 
 // A pre-migration $35 deposit booking still credits only $35 and bills the remaining rental.
 const old=await req('/api/totes/reserve','POST',{...body,email:'legacy@example.test'});const oldToken=old.data.manageUrl.split('=')[1],oldSession=sessions.get('cs_test_7');await pg.query("UPDATE tote_rentals SET pay_upfront=false,deposit_cents=3500,cancellation_policy='refundable-deposit-v1' WHERE manage_token=$1",[oldToken]);await pg.query('UPDATE tote_booking_payments SET amount_cents=3500 WHERE session_id=$1',[oldSession.id]);oldSession.amount_total=3500;oldSession.payment_status='paid';oldSession.status='complete';await event({type:'checkout.session.completed',data:{object:oldSession}});view=(await req('/api/totes/manage/'+oldToken)).data;assert.equal(view.payUpfront,false);assert.equal(view.paidCents,3500);assert.equal(view.balanceCents,10000);assert.equal((await req('/api/totes/manage/'+oldToken+'/cancel','POST',{confirm:true,expectedRefundCents:3500,expectedFeeCents:0})).status,200);assert.equal(refundAmounts[3],3500);
+
+// Scheduling controls, staff-created bookings, and confirmation delivery use isolated data.
+const future = addDays(today, 150);
+const settings = {deliveryZips:'84401, 84404',blackoutDates:addDays(future, 7),dailyDeliveryLimit:1,dailyPickupLimit:1};
+assert.equal((await req('/api/totes/scheduling','PATCH',settings,false)).status,401);
+assert.equal((await req('/api/totes/scheduling','PATCH',settings,true)).status,200);
+assert.equal((await req('/api/totes/config')).data.delivery_zip_required,true);
+const futureDelivery = {...body,email:'scheduling@example.test',startDate:future,deliveryZip:'84401'};
+assert.equal((await req('/api/totes/reserve','POST',futureDelivery)).status,409);
+assert.equal((await req('/api/totes/reserve','POST',{...futureDelivery,startDate:addDays(future,14),deliveryZip:'90210'})).status,400);
+assert.equal((await req('/api/totes/reserve','POST',{...futureDelivery,startDate:addDays(future,14),pickupAddress:'Different location',pickupZip:'90210'})).status,400);
+assert.equal((await req('/api/totes/scheduling','PATCH',{...settings,blackoutDates:''},true)).status,200);
+const manualInput = {...futureDelivery,requestId:crypto.randomUUID(),staffNotes:'Phone booking'};
+assert.equal((await req('/api/totes/admin/bookings','POST',manualInput,false)).status,401);
+const manual = await req('/api/totes/admin/bookings','POST',manualInput,true);
+assert.equal(manual.status,201);
+assert.equal(manual.data.booking.total_cents,13500);
+assert.equal((await req('/api/totes/admin/bookings','POST',manualInput,true)).data.booking.id,manual.data.booking.id);
+assert.equal((await req('/api/totes/reserve','POST',futureDelivery)).status,409);
+assert.equal((await req('/api/totes/reserve','POST',{...futureDelivery,totes:40,delivery:false})).status,409);
+assert.equal((await req('/api/totes/reserve','POST',{...futureDelivery,startDate:addDays(future,-7),weeks:2})).status,409);
+const datesUrl = '/api/totes/bookings/'+manual.data.booking.id+'/dates';
+const move = {startDate:addDays(future,14),startTime:'12:00',weeks:2};
+assert.equal((await req(datesUrl,'PATCH',move,false)).status,401);
+const review = await req(datesUrl,'PATCH',move,true);
+assert.equal(review.status,200);
+assert.equal(review.data.changeCents,8500);
+assert.equal((await req(datesUrl,'PATCH',{...move,expectedChangeCents:8500,expectedVersion:'stale'},true)).data.preview,true);
+const moved = await req(datesUrl,'PATCH',{...move,expectedChangeCents:8500,expectedVersion:review.data.version},true);
+assert.equal(moved.status,200);
+assert.equal(moved.data.booking.total_cents,22000);
+assert.equal(String(moved.data.booking.start_date).slice(0,10),move.startDate);
+
+const online = await req('/api/totes/reserve','POST',{...futureDelivery,email:'confirm@example.test'});
+assert.equal(online.status,201);
+const onlineSession = sessions.get(online.data.url.split('/').at(-1));
+const emails = [];
+const emailOptions = {env:{RESEND_API_KEY:'test-key',ORDER_FROM_EMAIL:'Wild Sage <verified@example.test>'},
+  fetchImpl:async (_url,options)=>{
+    emails.push({message:JSON.parse(options.body),key:options.headers['Idempotency-Key']});
+    return new Response(JSON.stringify({id:'mock-email'}));
+  }};
+const query = (sql,args)=>pg.query(sql,args);
+await sendToteConfirmation({...onlineSession,livemode:true},query,emailOptions);
+assert.equal(emails.length,0);
+onlineSession.payment_status='paid';
+await event({type:'checkout.session.completed',data:{object:onlineSession}});
+await sendToteConfirmation({...onlineSession,livemode:true},query,emailOptions);
+await sendToteConfirmation({...onlineSession,livemode:true},query,emailOptions);
+assert.equal(emails.length,1);
+assert.equal(emails[0].message.from,'Wild Roots Tote Rentals <verified@example.test>');
+assert.equal(emails[0].message.to[0],'confirm@example.test');
+assert.ok(emails[0].message.text.includes('$135.00'));
+assert.ok(emails[0].message.text.includes(online.data.manageUrl));
+assert.ok(emails[0].key.startsWith('wild-roots-confirmation-'));
+const onlineId = onlineSession.metadata.booking_id;
+const onlineDates = '/api/totes/bookings/'+onlineId+'/dates';
+assert.equal((await req(onlineDates,'PATCH',{startDate:future,startTime:'10:00',weeks:2},true)).status,409);
+const extension = {startDate:addDays(future,-1),startTime:'10:00',weeks:2};
+const extensionReview = await req(onlineDates,'PATCH',extension,true);
+assert.equal(extensionReview.data.changeCents,8500);
+const extended = await req(onlineDates,'PATCH',{...extension,expectedChangeCents:8500,expectedVersion:extensionReview.data.version},true);
+assert.equal(extended.status,200);
+const updatedView = await req(online.data.manageUrl.replace('/totes/manage.html?token=','/api/totes/manage/'));
+assert.equal(updatedView.data.paidCents,13500);
+assert.equal(updatedView.data.balanceCents,8500);
+assert.equal(updatedView.data.endDate,addDays(future,13));
+
 
 }finally{server.close();await pg.close();}
 });
