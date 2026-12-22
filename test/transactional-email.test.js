@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { emailConfig, sendCustomerOrderConfirmationTest, sendPaidOrderEmails, sendShippingNotificationEmail, transactionalEmailStatus } from '../transactional-email.js';
+import { emailConfig, sendCustomerOrderConfirmationTest, sendPaidOrderEmails, sendShippingNotificationEmail, transactionalEmailStatus, startupSmokeTestId } from '../transactional-email.js';
 
 const session = {
   id: 'cs_live_safe_test',
@@ -134,4 +134,11 @@ test('sends a fulfillment-free customer confirmation test', async () => {
   assert.equal(JSON.parse(request.body).to[0], 'owner@example.com');
   assert.match(JSON.parse(request.body).subject, /test order confirmed/i);
   assert.equal(request.headers['Idempotency-Key'], 'wild-sage-test-smoke-1');
+});
+
+test('startup smoke test emails are opt-in only', () => {
+  assert.equal(startupSmokeTestId({ TRANSACTIONAL_EMAIL_SMOKE_TEST_ID: 'previous-smoke' }), '');
+  assert.equal(startupSmokeTestId({ ENABLE_STARTUP_SMOKE_TEST_EMAILS: 'false', TRANSACTIONAL_EMAIL_SMOKE_TEST_ID: 'previous-smoke' }), '');
+  assert.equal(startupSmokeTestId({ ENABLE_STARTUP_SMOKE_TEST_EMAILS: 'true', TRANSACTIONAL_EMAIL_SMOKE_TEST_ID: ' new-smoke ' }), 'new-smoke');
+  assert.equal(startupSmokeTestId({ ENABLE_STARTUP_SMOKE_TEST_EMAILS: 'true' }), '');
 });
