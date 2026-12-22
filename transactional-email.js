@@ -2,6 +2,14 @@ import { publicStoreUrl } from './public-store-url.js';
 const RESEND_ENDPOINT = 'https://api.resend.com/emails';
 
 const clean = value => String(value || '').trim();
+
+// A normal production redeploy must never send a smoke-test message.
+export function startupSmokeTestId(env = process.env) {
+  return clean(env.ENABLE_STARTUP_SMOKE_TEST_EMAILS).toLowerCase() === 'true'
+    ? clean(env.TRANSACTIONAL_EMAIL_SMOKE_TEST_ID)
+    : '';
+}
+
 const escapeHtml = value => clean(value)
   .replaceAll('&', '&amp;')
   .replaceAll('<', '&lt;')
