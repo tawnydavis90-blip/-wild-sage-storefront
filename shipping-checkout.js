@@ -1,3 +1,4 @@
+import { publicStoreUrl } from './public-store-url.js';
 import crypto from 'crypto';
 import Stripe from 'stripe';
 import { checkoutCustomerDetails } from './checkout-address.js';
@@ -27,7 +28,7 @@ export function registerShippingCheckoutRoutes(app,{stripeClient=stripe}={}){
     try{
       const items=req.body?.items,quote=await shippingQuote(items,req.body?.address),sid=await getShopId(),lineItems=[],orderItems=[];
       for(const item of items){const product=await printify(`/shops/${sid}/products/${encodeURIComponent(item.productId)}.json`),variant=(product.variants||[]).find(v=>String(v.id)===String(item.variantId)&&v.is_enabled!==false&&v.is_available!==false);if(!isStorefrontProductVisible(product))throw new Error('This product is no longer available. Please remove it from your bag.');if(!variant)throw new Error(`A selected option for "${product.title}" is no longer available.`);const quantity=Math.max(1,Math.min(10,Number(item.quantity||1))),image=product.images?.find(i=>(i.variant_ids||[]).includes(Number(variant.id)))?.src||product.images?.[0]?.src;lineItems.push({price_data:{currency:'usd',unit_amount:Number(variant.price),tax_behavior:'exclusive',product_data:{tax_code:'txcd_99999999',name:product.title,description:variant.title,...(image?{images:[image]}:{})}},quantity});orderItems.push({productId:product.id,variantId:Number(variant.id),quantity});}
-      const origin=process.env.PUBLIC_STORE_URL||`${req.protocol}://${req.get('host')}`,cartId=crypto.randomUUID();
+      const origin=publicStoreUrl(),cartId=crypto.randomUUID();
       const customer=await stripeClient.customers.create(checkoutCustomerDetails(quote.address));
       const session=await stripeClient.checkout.sessions.create({mode:'payment',line_items:lineItems,automatic_tax:{enabled:true},success_url:`${origin}/order-confirmation?session_id={CHECKOUT_SESSION_ID}`,cancel_url:`${origin}/?checkout=cancelled`,shipping_address_collection:{allowed_countries:['US']},shipping_options:[{shipping_rate_data:{type:'fixed_amount',tax_behavior:'exclusive',tax_code:'txcd_92010001',fixed_amount:{amount:quote.amount,currency:'usd'},display_name:'Standard shipping — Printify'}}],phone_number_collection:{enabled:true},billing_address_collection:'auto',customer:customer.id,customer_update:{shipping:'auto',name:'auto'},integration_identifier:'wild_sage_'+Array.from(crypto.randomBytes(8),n=>String.fromCharCode(97+n%26)).join(''),client_reference_id:cartId,metadata:{cart_id:cartId,printify_items:JSON.stringify(orderItems),printify_shipping_method:'1',printify_shipping_quote_cents:String(quote.amount),quoted_zip:quote.address.zip}});
       res.json({url:session.url,shipping:quote.amount});
