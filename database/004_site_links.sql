@@ -4,12 +4,12 @@
 ALTER TABLE sites ADD COLUMN IF NOT EXISTS dashboard_url text;
 
 UPDATE sites
-SET domain='https://wild-sage-storefront.onrender.com',
+SET domain='https://wildsageapparel.com',
     dashboard_url='https://wild-sage-storefront.onrender.com/admin'
 WHERE slug='wild-sage-storefront';
 
 UPDATE sites
-SET domain='https://wild-sage-storefront.onrender.com/holding',
+SET domain='https://sageandemberholdings.com',
     dashboard_url='https://wild-sage-storefront.onrender.com/holding'
 WHERE slug='sage-ember-hq';
 
