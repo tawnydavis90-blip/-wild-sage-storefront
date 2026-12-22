@@ -4,7 +4,8 @@ import express from 'express';
 import {registerShippingCheckoutRoutes} from '../shipping-checkout.js';
 
 test('one checkout request calculates shipping once and carries delivery details to Stripe without requiring phone',async()=>{
- const nativeFetch=global.fetch,previousToken=process.env.PRINTIFY_API_TOKEN;
+ const nativeFetch=global.fetch,previousToken=process.env.PRINTIFY_API_TOKEN,previousUrl=process.env.PUBLIC_STORE_URL;
+ delete process.env.PUBLIC_STORE_URL;
  let quotes=0,customer,session;
  process.env.PRINTIFY_API_TOKEN='test-fixture';
  global.fetch=async(url,options)=>{
@@ -25,5 +26,7 @@ test('one checkout request calculates shipping once and carries delivery details
   assert.equal(session.shipping_options[0].shipping_rate_data.fixed_amount.amount,599);
   assert.equal(session.line_items[0].price_data.unit_amount,2500);assert.equal(session.line_items[0].quantity,2);
   assert.equal(session.automatic_tax.enabled,true);
- } finally {global.fetch=nativeFetch;if(previousToken===undefined)delete process.env.PRINTIFY_API_TOKEN;else process.env.PRINTIFY_API_TOKEN=previousToken;await new Promise(r=>server.close(r));}
+  assert.equal(session.success_url,'https://wildsageapparel.com/order-confirmation?session_id={CHECKOUT_SESSION_ID}');
+  assert.equal(session.cancel_url,'https://wildsageapparel.com/?checkout=cancelled');
+ } finally {global.fetch=nativeFetch;if(previousUrl===undefined)delete process.env.PUBLIC_STORE_URL;else process.env.PUBLIC_STORE_URL=previousUrl;if(previousToken===undefined)delete process.env.PRINTIFY_API_TOKEN;else process.env.PRINTIFY_API_TOKEN=previousToken;await new Promise(r=>server.close(r));}
 });
