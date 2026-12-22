@@ -1,3 +1,4 @@
+import { publicStoreUrl } from './public-store-url.js';
 import pg from 'pg';
 import { registerParentDashboardRoutes } from './parent-dashboard-api.js';
 import { isStorefrontProductVisible } from './storefront-product-visibility.js';
@@ -5,7 +6,7 @@ import { availableCollectionIds } from './collection-availability.js';
 import { storefrontProductTitle } from './storefront-product-names.js';
 const {Pool}=pg;const API='https://api.printify.com/v1';let pool=null,shopId=null;
 function db(){if(!process.env.DATABASE_URL)return null;if(!pool)pool=new Pool({connectionString:process.env.DATABASE_URL,ssl:process.env.NODE_ENV==='production'?{rejectUnauthorized:false}:undefined});return pool;}
-function base(req){return String(process.env.PUBLIC_STORE_URL||`${req.protocol}://${req.get('host')}`).replace(/\/$/,'');}
+function base(){return publicStoreUrl();}
 function esc(s=''){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));}
 function slug(s=''){return String(s).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,90)||'item';}
 function plain(s=''){return String(s).replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();}
