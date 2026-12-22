@@ -1,3 +1,4 @@
+import { publicStoreUrl } from './public-store-url.js';
 import crypto from 'crypto';
 import Stripe from 'stripe';
 import { registerShippingCheckoutRoutes } from './shipping-checkout.js';
@@ -31,7 +32,7 @@ export function registerTestCheckoutRoutes(app){
         const image=product.images?.find(i=>(i.variant_ids||[]).includes(Number(variant.id)))?.src||product.images?.[0]?.src;
         lineItems.push({price_data:{currency:'usd',unit_amount:Number(variant.price),product_data:{name:`TEST — ${product.title}`,description:variant.title,...(image?{images:[image]}:{})}},quantity});
       }
-      const origin=process.env.PUBLIC_STORE_URL||`${req.protocol}://${req.get('host')}`;
+      const origin=publicStoreUrl();
       const session=await testStripe.checkout.sessions.create({mode:'payment',line_items:lineItems,success_url:`${origin}/?test_checkout=success&session_id={CHECKOUT_SESSION_ID}`,cancel_url:`${origin}/?test=1&test_checkout=cancelled`,shipping_address_collection:{allowed_countries:['US']},phone_number_collection:{enabled:true},billing_address_collection:'auto',customer_creation:'always',metadata:{wild_sage_test:'true',do_not_fulfill:'true'}});
       res.json({url:session.url});
     }catch(err){console.error('Test checkout error:',err);res.status(400).json({error:err.message||'Unable to start test checkout.'});}
