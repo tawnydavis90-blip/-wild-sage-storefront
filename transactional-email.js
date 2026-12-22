@@ -1,3 +1,4 @@
+import { publicStoreUrl } from './public-store-url.js';
 const RESEND_ENDPOINT = 'https://api.resend.com/emails';
 
 const clean = value => String(value || '').trim();
@@ -56,7 +57,7 @@ export async function sendPaidOrderEmails({ session, orderNumber, printifyOrder,
   const toCustomer = customerEmail(session);
   const safeOrder = escapeHtml(orderNumber || session?.id);
   const total = dollars(session?.amount_total);
-  const storeUrl = clean(env.PUBLIC_STORE_URL || 'https://wildsageapparel.com').replace(/\/$/, '');
+  const storeUrl = publicStoreUrl(env);
   const jobs = [];
 
   if (toCustomer) {
@@ -104,7 +105,7 @@ export async function sendShippingNotificationEmail({ session, orderNumber, ship
   const rawTrackingUrl = clean(shipment?.trackingUrl);
   const trackingUrl = /^https?:\/\//i.test(rawTrackingUrl) ? rawTrackingUrl : '';
   const displayOrder = clean(orderNumber || session?.id || 'your order');
-  const storeUrl = clean(env.PUBLIC_STORE_URL || 'https://wildsageapparel.com').replace(/\/$/, '');
+  const storeUrl = publicStoreUrl(env);
   const trackingHtml = trackingUrl
     ? `<p><a href="${escapeHtml(trackingUrl)}" style="display:inline-block;background:#40513b;color:#fff;text-decoration:none;padding:12px 20px;border-radius:4px">Track your package</a></p>`
     : '';
