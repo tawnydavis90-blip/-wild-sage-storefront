@@ -39,7 +39,8 @@ jobs:
           test -f public/app.js
           test -f public/styles.css
           test -f public/product-modal-v7.js
-          test -f public/product-controller-v1.js
+          test -f public/shopping.js
+          test -f public/cart-repair.js
           test -f public/collection-storefront.js
           test -f public/secondary-nav.js
           test -f public/printify-shipping.js
@@ -62,13 +63,20 @@ jobs:
           grep -q 'id="bagBtn"' public/index.html
           grep -q 'id="productDialog"' public/index.html
           grep -q '/product-modal-v7.js' public/index.html
-          grep -q '/product-controller-v1.js' public/index.html
+          grep -q '/app.js' public/index.html
+          grep -q '/shopping.js' public/index.html
+          grep -q '/cart-repair.js' public/index.html
+          grep -q 'window.__wildSageOpenProduct(item)' public/app.js
+          grep -q 'window.__wildSageOpenProduct = openProduct' public/product-modal-v7.js
           grep -q '/printify-shipping.js' public/index.html
           grep -q '/social-links.js' public/index.html
           grep -q "app.get('/api/health'" server.js
           grep -q "app.get('/api/products'" server.js
           grep -q "app.post('/api/checkout'" server.js
           grep -q "app.post('/api/webhooks/stripe'" server.js
+
+      - name: Run application regression tests
+        run: npm test
 
       - name: Start local smoke-test server
         shell: bash
